@@ -1,0 +1,14 @@
+\subsection{Representation analysis}
+
+To compare the critics on the same inputs, I collected trajectories from two fixed depth-32 policies, one that walked and one that fell. I evaluated five InfoNCE encoders and ten SIGReg encoders per depth on those trajectories. Effective rank \cite{roy2007effective} measures how many embedding directions carry appreciable variation. At depth 32, the SIGReg state--action embeddings had an effective rank of 50.9 out of 64, compared with 11.6 for InfoNCE. Their Gaussian test statistic was also lower (18.0 versus 37.5), as the regulariser intended.
+
+High rank did not make the distances more useful. For each anchor state I placed 160 goals at distances of 0.25--10\,m and compared their physical distances with the distances assigned by the critic. On walking trajectories at depth 32, the mean Spearman correlation was $+0.16$ for InfoNCE and $-0.21$ for SIGReg. The deeper SIGReg critic tended to assign \emph{smaller} embedding distances to goals that were physically further away. On falling trajectories both correlations were negative, so physical distance alone is not a reliable test of reachability.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{repr_evolution.pdf}
+  \caption{Critic measurements during training on the same walking trajectories (two depth-16 runs per objective). Effective rank describes the spread of the embeddings; spatial correlation tests whether nearer goals also look nearer to the critic.}
+  \label{fig:repr-evo}
+\end{figure}
+
+The distinction emerged during training (\cref{fig:repr-evo}). In the first 10 million steps both critics ranked nearby goals as closer. Later, SIGReg's effective rank rose to about 52 while its spatial correlation fell through zero at around 40 million steps. InfoNCE's effective rank fell to about 10, but its spatial correlation stayed positive. The better policy was not the one that used more of its embedding space.

@@ -1,0 +1,9 @@
+\paragraph{Rollout inspection.}
+I inspected ten stored rollouts of each final policy. At depth 32 the InfoNCE agents stayed upright within the goal radius for at least 50 steps in 81\% of those rollouts. For the main SIGReg agents the figure was 2\%; their median fall came at step 44. The example in \cref{fig:gait} shows why it is useful to count steps at the goal rather than just arrivals. A fall can carry the torso across the goal radius without the policy ever learning to stand there.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=0.82\linewidth]{gait_strips.png}
+  \caption{Final policies approaching a target (red star). Each strip shows 14 successive poses, from dark to light. The fourth row shows a successful arrival by a policy that falls onto the target rather than standing at it.}
+  \label{fig:gait}
+\end{figure}

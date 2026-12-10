@@ -1,0 +1,40 @@
+\section{Critic objectives}
+\label{sec:method}
+
+\paragraph{InfoNCE baseline.}
+Both encoders output 64 numbers: $\phi(s,a)$ describes the current state and action, and $\psi(g)$ describes a target torso position. The critic scores a possible action by the negative distance between those embeddings,
+\[
+  f(s,a,g)=-\lVert\phi(s,a)-\psi(g)\rVert_2 .
+\]
+The actor is rewarded for choosing actions with higher scores, with an entropy bonus to encourage exploration. The meaning of the score depends on how the encoders are trained.
+
+For each state--action pair, the positive goal is a torso position sampled later in the same trajectory. The delay is geometrically distributed with discount $\gamma=0.99$. InfoNCE \cite{oord2018cpc} asks the critic to pick this goal out of a batch; goals paired with other examples act as negatives. The baseline retains the logsumexp penalty from Scaling-CRL to keep scores from drifting. For a batch of $B$ pairs $(s_i,a_i,g_i)$ and $f_{ij}=f(s_i,a_i,g_j)$, the critic loss is
+\[
+  L_{\rm InfoNCE}=-\frac{1}{B}\sum_{i=1}^{B}\bigl(f_{ii}-\ell_i\bigr)+\frac{c}{B}\sum_{i=1}^{B}\ell_i^{2},
+  \qquad \ell_i=\log\sum_{j=1}^{B}e^{f_{ij}},\quad c=0.1 .
+\]
+At the optimum, $f$ estimates the log-ratio \cite{eysenbach2022contrastive}
+\[
+  f^{*}(s,a,g)=\log\frac{p^{\pi}_{\gamma}(g\mid s,a)}{p(g)}+C(s,a),
+\]
+where $p^{\pi}_{\gamma}(g\mid s,a)$ is the discounted distribution of future goals under the policy, $p(g)$ is the marginal goal distribution in the replay buffer, and $C(s,a)$ does not depend on $g$.
+
+\paragraph{SIGReg objective.}
+I kept the actor and the sampling procedure, but treated $\phi(s,a)$ and $\psi(g)$ as two views of the same example. The pair loss is the mean squared difference over positive pairs,
+\[
+  L_{\rm pair}=\frac{1}{Bd}\sum_{i=1}^{B}\bigl\lVert\phi(s_i,a_i)-\psi(g_i)\bigr\rVert_2^2,\qquad d=64 .
+\]
+Minimising that error alone admits a useless solution: both encoders could output the same constant. SIGReg instead encourages the embeddings in each batch to follow a standard Gaussian distribution. It tests this by projecting the embeddings onto $K=256$ random unit directions $a_k$ and comparing each projection with a one-dimensional Gaussian using the Epps--Pulley statistic \cite{balestriero2025lejepa}. For a batch of embeddings $Z=\{z_n\}_{n=1}^{B}$,
+\[
+  \mathrm{SIGReg}(Z)=\frac{1}{K}\sum_{k=1}^{K}B\int_{-3}^{3}\bigl\lvert\hat\varphi_k(t)-e^{-t^2/2}\bigr\rvert^{2}e^{-t^2/2}\,dt,
+  \qquad \hat\varphi_k(t)=\frac{1}{B}\sum_{n=1}^{B}e^{\mathrm{i}\,t\,a_k^{\top}z_n},
+\]
+where $\hat\varphi_k$ is the empirical characteristic function of the $k$-th projection and $e^{-t^2/2}$ is that of $\mathcal{N}(0,1)$. The integral is evaluated with the trapezoidal rule on 17 points.
+Writing $R=\mathrm{SIGReg}(\Phi)+\mathrm{SIGReg}(\Psi)$ for the penalties on the batch's state--action and goal embeddings, my main critic loss was
+\[
+   L_{\rm main}=(1-\lambda)L_{\rm pair}+\lambda R,\qquad \lambda=0.02 .
+\]
+The score the actor sees is still the negative distance above. Since this loss does not use negatives, it does not push the embeddings of goals from other trajectories away from $\phi(s,a)$.
+
+\paragraph{Control runs.}
+The published two-view LeJEPA loss uses a different scale: it pulls each view towards the pair's mean and averages the two regularisers. In this notation it is $(1-\lambda)L_{\rm pair}/4+\lambda R/2$. I swept $\lambda$ in that form so that an unfortunate choice of scale would not decide the comparison. Separately, I trained a hybrid with $L_{\rm InfoNCE}+\beta R$. It keeps the negative goals and tests what the Gaussian penalty does on its own as an addition to the baseline.

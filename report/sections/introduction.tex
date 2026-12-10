@@ -1,0 +1,8 @@
+\section{Introduction}
+\label{sec:intro}
+
+Scaling-CRL \cite{wang2025scaling} showed that by changing the size of the networks in contrastive reinforcement learning (CRL), it is possible to drastically improve their performance. The authors showed that, in their experiments, increasing the depth outperformed increasing the layer width. The training signal came from a contrastive critic: given a state and an action, it learned to distinguish a goal reached later in the trajectory from goals sampled elsewhere.
+
+LeJEPA \cite{balestriero2025lejepa} offers a way to train two encoders without that contrast. It draws paired embeddings together and uses a regulariser to stop them from all taking the same value. For a critic, this would remove the need to compare every example in a batch with every other one. But avoiding collapse is not the critic's only job. Its distances must also tell the actor which action is more likely to reach the requested goal.
+
+I tested whether replacing the contrastive loss preserves the benefit of depth on the JaxGCRL humanoid task \cite{bortkiewicz2025jaxgcrl}. I also tested a hybrid: if the problem is the missing comparison rather than the regulariser itself, keeping the contrastive loss should make a difference.

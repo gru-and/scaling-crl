@@ -1,0 +1,10 @@
+\section{Experimental setup}
+\label{sec:impl}
+
+The JaxGCRL humanoid has a 268-dimensional state and 17 action coordinates. Its target is a random 3D torso position. An episode ends after 1000 steps or when the torso falls below 1\,m. The main score is \emph{time at goal}: the number of steps spent within 0.5\,m of the target. I also measured how often the agent reached that radius at least once and how long it stayed upright. An agent that lands near the target can score a success without spending much time there.
+
+I trained each policy for 100 million environment steps. The actor and critic had matching depths of 4, 8, 16 or 32 dense layers, with width 256. All objectives used the same replay buffer, goal sampler, batch size of 512 and Adam learning rate of $3\cdot10^{-4}$. To run the Scaling-CRL code on the available 24\,GB GPU, I moved it to CUDA~12 and stored replay transitions in \texttt{float16}, keeping the original physics versions. This matters when comparing absolute scores with the published baseline, but the two critics here were trained on the same setup.
+
+After each of 100 training epochs, I evaluated the deterministic policy on 512 episodes. A run's final score is its mean over the last ten evaluations. For the main comparison I used five seeds per depth and objective, training each seed twice; one InfoNCE run at depth 8 is missing. Repeating a seed captures some GPU training variability, but does not give a new independent seed. The tuned and hybrid settings had fewer runs, so small differences there are harder to interpret.
+
+The repository includes the training scripts and per-run results. The figures and tables can be regenerated with \texttt{report/update\_report.sh}.

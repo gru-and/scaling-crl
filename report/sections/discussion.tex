@@ -1,0 +1,10 @@
+\section{Discussion}
+\label{sec:discussion}
+
+Why did removing negative goals matter? For a fixed goal encoder, the squared error on positive pairs is minimised when $\phi(s,a)$ predicts the \emph{mean} embedding of future goals. If an action has several possible outcomes, that mean need not describe any one of them well. SIGReg constrains how the embeddings are distributed across a batch, not which alternative goals should be further from this action. InfoNCE asks for precisely that comparison. This difference is consistent with the rollout and representation results; the experiment does not establish that it is the only cause.
+
+Removing the batch of negative goals did not save training time on this setup either. At depth 32, a SIGReg run took about 3.8 hours against 3.5 for InfoNCE. At a batch size of 512, computing the contrastive scores was cheap relative to running the encoders, while SIGReg still had to evaluate the random projections.
+
+The results are specific to humanoid and to a budget of 100 million steps. Learning rates and architecture were inherited from Scaling-CRL, not tuned separately for SIGReg. The intervals in \cref{tab:main} describe repeated runs, not ten independent seeds, and the representation probes use trajectories from only two policies. Those limitations matter most for small differences such as the weak hybrid's apparent gain at depth 16. They are less likely to account for the large gap between pure SIGReg and InfoNCE.
+
+The individual baseline scores and the full SIGReg tuning results are in \cref{tab:seeds,tab:lambda}, respectively.

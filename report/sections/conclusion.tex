@@ -1,0 +1,4 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+On this task, keeping the embeddings from collapsing was not enough to learn to walk to a goal. Deeper networks helped when the critic compared possible goals, but not enough to make the replacement loss competitive. I would keep InfoNCE for this critic. A useful next test would be to keep the SIGReg penalty fixed and vary the number of negative goals: that would show how much comparison the actor actually needs.

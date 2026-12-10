@@ -1,0 +1,35 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Main comparison}
+At each depth, every InfoNCE run spent more time at the goal than every main SIGReg run. The margin was small at four layers: neither policy stayed upright for long. At 32 layers, InfoNCE averaged 648 steps at the goal and SIGReg averaged six. The success rate alone understates the difference. The depth-32 SIGReg policy reached the target in 38\% of episodes, but its mean episode lasted only 46 steps (\cref{tab:main}).
+
+\begin{table}[htbp]
+\centering
+\caption{Final humanoid scores. Time at goal (TaG) and episode length are in steps; success is the fraction of episodes that reach the target. Values are run means with 95\% intervals. The published TaG is from \citet[Fig.~5]{wang2025scaling}; $p$ is the exploratory Mann--Whitney test on TaG.}
+\label{tab:main}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rr cc cc cc c}
+\toprule
+ & Paper & \multicolumn{2}{c}{TaG} & \multicolumn{2}{c}{Success} & \multicolumn{2}{c}{Length} & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Depth & TaG & InfoNCE & SIGReg & InfoNCE & SIGReg & InfoNCE & SIGReg & $p$ \\
+\midrule
+\tabinput{tables/main_results.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{curves_time_at_goal.pdf}
+  \caption{Time at goal over training, by network depth. Lines are run means; bands show 95\% intervals. The hybrid keeps InfoNCE and adds a small SIGReg penalty ($\beta=0.01$).}
+  \label{fig:curves}
+\end{figure}
+
+The learning curves in \cref{fig:curves} show why a single seed can be misleading. At depth 16, nine of ten InfoNCE runs learned to walk to the goal. Even two trainings with the same seed (5000) finished at 647 and 48 steps respectively. At depth 32 all ten learned to walk. My baseline recovered the published depth trend, but reached it more slowly: the largest shortfall was at depth 8 (151 steps against the published 562). Deeper SIGReg agents improved their chances of reaching the target but showed no corresponding jump in time spent there.
+
+\input{sections/results_check}
+\input{sections/results_hybrid}
+\input{sections/results_repr}

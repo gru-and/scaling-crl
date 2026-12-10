@@ -1,0 +1,4 @@
+\begin{abstract}
+\noindent
+I wanted to check whether increasing the network depth with SIGReg matches the finding of Scaling-CRL, i.e.\ that depth improves performance. I replaced the InfoNCE loss in contrastive reinforcement learning (CRL) with a loss that aligns paired embeddings and uses Sketched Isotropic Gaussian Regularization (SIGReg) to prevent collapse. From 4 to 32 layers, InfoNCE raised mean time at goal from 7 to 648 steps out of 1000. Without negatives, the mean stayed below 6 steps in the main comparison. Tuning raised it to 16 at depth 32, but the agents still fell. The embeddings did not collapse, but their distances were not as useful for ranking goals as I had expected.
+\end{abstract}

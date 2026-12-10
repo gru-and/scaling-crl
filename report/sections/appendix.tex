@@ -1,0 +1,55 @@
+\section{Seed variance of the depth effect}
+
+The largest increase in the baseline mean came between 8 and 16 layers, but the change was not gradual within every run. At depth 8, eight of the nine InfoNCE runs finished at 160 steps or fewer; one reached 532. At depth 16 the pattern reversed: only one run finished below 400 steps. The depth-32 scores were the most consistent of the deeper networks, ranging from 584 to 696 (\cref{tab:seeds}).
+
+\begin{table}[htbp]
+\centering
+\caption{Final time at goal for each InfoNCE training run, rounded to whole steps. A slash separates two runs with the same seed. Only one depth-8 run was available for seed 1000.}
+\label{tab:seeds}
+\begin{tabular}{rccccc}
+\toprule
+ & \multicolumn{5}{c}{Random seed} \\
+\cmidrule(lr){2-6}
+Depth & 1000 & 2000 & 3000 & 4000 & 5000 \\
+\midrule
+\tabinput{tables/seeds.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{depth_scaling.pdf}
+\caption{Three views of the final policies at each depth: time spent at the target, fraction of episodes that reach it, and episode length. The dashed line is the published Scaling-CRL time at goal \cite{wang2025scaling}.}
+\label{fig:depth-detail}
+\end{figure}
+
+The middle and right panels of \cref{fig:depth-detail} distinguish arriving from staying. At depths 8 and 32, InfoNCE reached the target at least once in the same fraction of episodes (0.91). Mean episode length, however, rose from 207 to 703 steps. Judging by arrivals alone would miss most of what the deeper policy gained.
+
+\clearpage
+\section{SIGReg variants and loss weights}
+
+All rows in \cref{tab:lambda} use positive pairs only. Variant A averages the two regularisers; B adds a projector to each encoder; C sums the regularisers and is the main comparison. The rows marked ``LeJEPA form'' use the published two-view scaling. Because these forms weight the pair loss differently, the same numerical $\lambda$ need not mean the same strength of regularisation.
+
+\begin{table}[htbp]
+\centering
+\caption{Pure SIGReg on humanoid. Each entry shows mean time at goal in steps / fraction of episodes reaching the goal (number of runs). A dash means the setting was not tested.}
+\label{tab:lambda}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccc}
+\toprule
+Variant & $\lambda$ & 4 layers & 8 layers & 16 layers & 32 layers \\
+\midrule
+\tabinput{tables/lambda_ablation.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+At depth 16 the projector variant reached the goal in 68\% of episodes but averaged only 14.9 steps there. The best two-view setting increased those figures to 76\% and 16.6 steps. Halving the number of parallel environments or regularising only the state--action encoder ($\phi$) did not improve on the main setting. Each of those last two checks had just one run, so neither is a precise estimate of the variant's performance.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{sigreg_loss_terms.pdf}
+\caption{The two parts of the main SIGReg loss during training: mean squared error on positive pairs (left) and the Gaussian penalty (right). Both fall early and then rise. The curves alone cannot distinguish a change in the replay data from difficulty optimising the loss.}
+\end{figure}

@@ -1,0 +1,4 @@
+\subsection{Loss-weight sweep}
+\label{sec:sweep}
+
+To rule out an implementation error, I checked my SIGReg statistic against the LeJEPA reference implementation and compared the logged losses with a hand calculation on a small batch. I then trained the published two-view loss at depth 16 with $\lambda\in\{0.01, 0.05, 0.2, 0.5\}$. The best value, $\lambda=0.05$, increased the time at goal from 5.8 to 16.6 steps, and with $\lambda=0.5$ the agent did not reach the goal at all. With $\lambda=0.05$ at depth 32, the agents reached 16.0 steps, which is still far below the 647.8 steps of InfoNCE. The tuned agents reached the target more often (74\% compared to 38\% of the episodes at depth 32), but they still did not stay there. All tested SIGReg settings are listed in \cref{tab:lambda}.

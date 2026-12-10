@@ -24,7 +24,7 @@ Depth & 1000 & 2000 & 3000 & 4000 & 5000 \\
 \label{fig:depth-detail}
 \end{figure}
 
-The middle and right panels of \cref{fig:depth-detail} distinguish arriving from staying. At depths 8 and 32, InfoNCE reached the target at least once in the same fraction of episodes (0.91). Mean episode length, however, rose from 207 to 703 steps. Judging by arrivals alone would miss most of what the deeper policy gained.
+The middle and right panels of \cref{fig:depth-detail} distinguish arriving from staying. At depths 8 and 32, InfoNCE reached the target at least once in the same fraction of episodes (0.91). Mean episode length, however, rose from 207 to 703 steps, so most of the improvement from depth 8 to 32 comes from the agent staying upright at the goal, which the success rate does not capture.
 
 \clearpage
 \section{SIGReg variants and loss weights}

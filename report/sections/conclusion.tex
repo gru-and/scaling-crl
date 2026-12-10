@@ -1,4 +1,4 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-On this task, keeping the embeddings from collapsing was not enough to learn to walk to a goal. Deeper networks helped when the critic compared possible goals, but not enough to make the replacement loss competitive. I would keep InfoNCE for this critic. A useful next test would be to keep the SIGReg penalty fixed and vary the number of negative goals: that would show how much comparison the actor actually needs.
+On the humanoid task, preventing representation collapse was not sufficient for the SIGReg critic to learn to walk to a goal. With InfoNCE, increasing the depth from 4 to 32 layers improved the time at goal from 7 to 648 steps, while the SIGReg agents stayed below 17 steps at all depths, even after tuning. For this critic I would therefore keep InfoNCE. Future work could test whether the result also holds on other JaxGCRL tasks and with hyperparameters tuned for SIGReg.

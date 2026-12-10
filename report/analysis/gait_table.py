@@ -40,7 +40,7 @@ def main():
     }).reset_index()
     t.to_csv(ROOT / "tables" / "gait.csv", index=False)
     order = lambda s: (0 if s.startswith("InfoNCE") else 1 if s.startswith("Hybrid") else 2, s)
-    keep = ["InfoNCE", "Hybrid $\\beta=0.01$", "Hybrid $\\beta=0.5$", "SIGReg-C, $\\lambda=0.02$",
+    keep = ["InfoNCE", "SIGReg-C, $\\lambda=0.02$",
             "SIGReg-C, LeJEPA form, $\\lambda=0.05$", "SIGReg-B (proj.), $\\lambda=0.1$"]
     rows = []
     for lab in sorted((l for l in t.label.unique() if l in keep), key=order):

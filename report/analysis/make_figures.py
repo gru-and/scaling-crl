@@ -32,6 +32,7 @@ plt.rcParams.update({"font.size": 9, "figure.dpi": 150, "savefig.bbox": "tight",
 
 def load():
     m = pd.read_csv(DATA / "runs.csv")
+    m = m[m.loss != "hybrid"]  # hybrid (InfoNCE + beta*SIGReg) runs are not part of the report
     h = pd.read_parquet(DATA / "history.parquet")
     h = h.dropna(subset=["eval/episode_success"]).sort_values(["run_id", "training/envsteps"])
     h["epoch"] = h.groupby("run_id").cumcount()
@@ -245,7 +246,7 @@ def write_tex_tables(m):
     rows = []
     for d in DEPTHS:
         cells = [str(d)]
-        for loss in ["contrastive", "sigreg", "hybrid"]:
+        for loss in ["contrastive", "sigreg"]:
             if (loss, d) in g.groups:
                 x = g.get_group((loss, d))
                 cells += [f"{x.runtime_s.mean() / 3600:.2f}", f"{x['training/sps'].mean() / 1000:.1f}k"]

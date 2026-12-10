@@ -2,7 +2,7 @@
 \label{sec:results}
 
 \subsection{Main comparison}
-At each depth, every InfoNCE run spent more time at the goal than every main SIGReg run. The margin was small at four layers: neither policy stayed upright for long. At 32 layers, InfoNCE averaged 648 steps at the goal and SIGReg averaged six. The success rate alone understates the difference. The depth-32 SIGReg policy reached the target in 38\% of episodes, but its mean episode lasted only 46 steps (\cref{tab:main}).
+At every depth, all InfoNCE runs spent more time at the goal than all main SIGReg runs (\cref{tab:main}). At four layers the difference was small, since neither agent stayed upright for long. At 32 layers, InfoNCE reached an average of 648 steps at the goal, while SIGReg reached about 6. The depth-32 SIGReg agents reached the target in 38\% of the episodes, but their episodes lasted only 46 steps on average, so a high success rate does not mean that the agent stays at the goal.
 
 \begin{table}[htbp]
 \centering
@@ -24,12 +24,12 @@ Depth & TaG & InfoNCE & SIGReg & InfoNCE & SIGReg & InfoNCE & SIGReg & $p$ \\
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\linewidth]{curves_time_at_goal.pdf}
-  \caption{Time at goal over training, by network depth. Lines are run means; bands show 95\% intervals. The hybrid keeps InfoNCE and adds a small SIGReg penalty ($\beta=0.01$).}
+  \caption{Time at goal over training for each network depth. Lines show the mean over runs and the shaded areas the 95\% intervals.}
   \label{fig:curves}
 \end{figure}
 
-The learning curves in \cref{fig:curves} show why a single seed can be misleading. At depth 16, nine of ten InfoNCE runs learned to walk to the goal. Even two trainings with the same seed (5000) finished at 647 and 48 steps respectively. At depth 32 all ten learned to walk. My baseline recovered the published depth trend, but reached it more slowly: the largest shortfall was at depth 8 (151 steps against the published 562). Deeper SIGReg agents improved their chances of reaching the target but showed no corresponding jump in time spent there.
+\Cref{fig:curves} also shows a large spread between runs. At depth 16, nine of the ten InfoNCE runs learned to walk to the goal, and the two runs with seed 5000 ended at 647 and 48 steps. At depth 32 all ten runs learned to walk. Overall, my baseline reproduced the depth trend of the paper, but with lower scores; the largest difference was at depth 8 (151 steps compared to 562 in the paper). For SIGReg, the success rate increased with depth, but the time at goal stayed almost the same.
 
 \input{sections/results_check}
-\input{sections/results_hybrid}
+\input{sections/results_sweep}
 \input{sections/results_repr}

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Re-fetch finished wandb runs (incl. hybrid runs), regenerate all figures/tables and rebuild the PDF.
+# Re-fetch finished wandb runs, regenerate all figures/tables and rebuild the PDF.
 # Usage (from anywhere): report/update_report.sh   -> report/build/main.pdf
 set -euo pipefail
 cd "$(dirname "$0")"

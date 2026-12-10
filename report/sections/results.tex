@@ -2,7 +2,7 @@
 \label{sec:results}
 
 \subsection{Main comparison}
-At every depth, all InfoNCE runs spent more time at the goal than all main SIGReg runs (\cref{tab:main}). At four layers the difference was small, since neither agent stayed upright for long. At 32 layers, InfoNCE reached an average of 648 steps at the goal, while SIGReg reached about 6. The depth-32 SIGReg agents reached the target in 38\% of the episodes, but their episodes lasted only 46 steps on average, so a high success rate does not mean that the agent stays at the goal.
+At every depth, all InfoNCE runs spent more time at the goal than all main SIGReg runs (\cref{tab:main}). At four layers the difference was small, since neither agent stayed upright for long. At 32 layers, InfoNCE reached an average of 648 steps at the goal and SIGReg about 6. The SIGReg agents at depth 32 still reached the target in 38\% of the episodes, but with an average episode length of only 46 steps.
 
 \begin{table}[htbp]
 \centering
@@ -28,7 +28,7 @@ Depth & TaG & InfoNCE & SIGReg & InfoNCE & SIGReg & InfoNCE & SIGReg & $p$ \\
   \label{fig:curves}
 \end{figure}
 
-\Cref{fig:curves} also shows a large spread between runs. At depth 16, nine of the ten InfoNCE runs learned to walk to the goal, and the two runs with seed 5000 ended at 647 and 48 steps. At depth 32 all ten runs learned to walk. Overall, my baseline reproduced the depth trend of the paper, but with lower scores; the largest difference was at depth 8 (151 steps compared to 562 in the paper). For SIGReg, the success rate increased with depth, but the time at goal stayed almost the same.
+\Cref{fig:curves} shows that the InfoNCE runs vary a lot at depths 8 and 16. At depth 16, nine of the ten runs learned to walk to the goal, and the two runs with seed 5000 ended at 647 and 48 steps. At depth 32 all ten runs learned to walk. My baseline shows the same depth trend as the paper, but all scores are lower, with the largest difference at depth 8 (151 compared to 562 steps). For SIGReg, the success rate increased with depth while the time at goal stayed almost constant.
 
 \input{sections/results_check}
 \input{sections/results_sweep}

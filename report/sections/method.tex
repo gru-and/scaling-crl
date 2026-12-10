@@ -8,7 +8,7 @@ Both encoders output 64-dimensional embeddings: $\phi(s,a)$ for the current stat
 \]
 The actor is trained to maximise this score, with an entropy bonus for exploration.
 
-For each state--action pair, the positive goal is the torso position at a later step of the same trajectory, where the offset is drawn from a geometric distribution with $\gamma=0.99$. InfoNCE \cite{oord2018cpc} uses the goals of the other pairs in the batch as negatives. As in Scaling-CRL, I kept the logsumexp penalty, which keeps the scores from drifting. For a batch of $B$ pairs $(s_i,a_i,g_i)$ and $f_{ij}=f(s_i,a_i,g_j)$, the critic loss is
+For each state--action pair, the positive goal is the torso position at a later step of the same trajectory, where the offset is drawn from a geometric distribution with $\gamma=0.99$. InfoNCE \cite{oord2018cpc} uses the goals of the other pairs in the batch as negatives. As in Scaling-CRL, I also used the logsumexp penalty to keep the scores from drifting. For a batch of $B$ pairs $(s_i,a_i,g_i)$ and $f_{ij}=f(s_i,a_i,g_j)$, the critic loss is
 \[
   L_{\rm InfoNCE}=-\frac{1}{B}\sum_{i=1}^{B}\bigl(f_{ii}-\ell_i\bigr)+\frac{c}{B}\sum_{i=1}^{B}\ell_i^{2},
   \qquad \ell_i=\log\sum_{j=1}^{B}e^{f_{ij}},\quad c=0.1 .

@@ -1,6 +1,6 @@
 \section{Seed variance of the depth effect}
 
-The largest increase in the baseline mean came between 8 and 16 layers, but the change was not gradual within every run. At depth 8, eight of the nine InfoNCE runs finished at 160 steps or fewer; one reached 532. At depth 16 the pattern reversed: only one run finished below 400 steps. The depth-32 scores were the most consistent of the deeper networks, ranging from 584 to 696 (\cref{tab:seeds}).
+The largest increase in the baseline mean came between 8 and 16 layers, but the change was not gradual within every run. At depth 8, eight of the nine InfoNCE runs finished at 160 steps or fewer; one reached 532. At depth 16 it was the other way round, with only one run below 400 steps. The depth-32 scores were the most consistent of the deeper networks, ranging from 584 to 696 (\cref{tab:seeds}).
 
 \begin{table}[htbp]
 \centering
@@ -24,7 +24,7 @@ Depth & 1000 & 2000 & 3000 & 4000 & 5000 \\
 \label{fig:depth-detail}
 \end{figure}
 
-The middle and right panels of \cref{fig:depth-detail} distinguish arriving from staying. At depths 8 and 32, InfoNCE reached the target at least once in the same fraction of episodes (0.91). Mean episode length, however, rose from 207 to 703 steps, so most of the improvement from depth 8 to 32 comes from the agent staying upright at the goal, which the success rate does not capture.
+\Cref{fig:depth-detail} also shows the success rate and episode length. At depths 8 and 32, InfoNCE reached the target at least once in the same fraction of episodes (0.91), while the mean episode length rose from 207 to 703 steps. The gain from depth 8 to 32 is therefore mostly in how long the agent stays upright.
 
 \clearpage
 \section{SIGReg variants and loss weights}

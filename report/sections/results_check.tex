@@ -1,5 +1,5 @@
 \paragraph{Rollout inspection.}
-I also looked at ten stored rollouts of each final policy. At depth 32, the InfoNCE agents stayed upright inside the goal radius for at least 50 steps in 81\% of these rollouts, compared to 2\% for the main SIGReg agents, whose median fall happened at step 44. \Cref{fig:gait} shows some examples. In the third row, the agent falls across the goal radius and the episode counts as a success, although the policy never stands at the target. This is also why time at goal is a better measure here than the success rate.
+I also looked at ten stored rollouts of each final policy. At depth 32, the InfoNCE agents stayed upright inside the goal radius for at least 50 steps in 81\% of these rollouts and the main SIGReg agents in 2\%. The SIGReg agents fell after a median of 44 steps. \Cref{fig:gait} shows some examples. In the third row the agent falls across the goal radius, which counts as a success even though it never stands at the target.
 
 \begin{figure}[!htb]
   \centering

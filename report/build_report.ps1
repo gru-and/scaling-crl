@@ -5,7 +5,7 @@
 .DESCRIPTION
     Builds main.tex into build\main.pdf (log in build\main.log).
     This only runs LaTeX: it does not re-fetch the wandb data or regenerate
-    the figures and tables. Use update_report.sh on Linux for that.
+    the figures and tables. Use build_report.sh on Linux for that.
 
 .PARAMETER Open
     Open the PDF after a successful build.

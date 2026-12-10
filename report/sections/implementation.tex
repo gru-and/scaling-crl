@@ -7,4 +7,4 @@ Each policy was trained for 100 million environment steps. Actor and critic had 
 
 After each of the 100 training epochs, the deterministic policy was evaluated on 512 episodes, and the final score of a run is the mean over the last ten evaluations. For the main comparison I used five seeds per depth and objective and trained each seed twice; one InfoNCE run at depth 8 is missing. Two runs with the same seed only differ because of non-deterministic GPU operations, so they are not fully independent. The loss-weight sweep has fewer runs per setting (\cref{tab:lambda}).
 
-The repository includes the training scripts and per-run results. The figures and tables can be regenerated with \texttt{report/update\_report.sh}.
+The repository includes the training scripts and per-run results. The figures and tables can be regenerated with \texttt{report/build\_report.sh}.

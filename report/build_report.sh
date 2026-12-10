@@ -14,6 +14,7 @@ if ls ../runs/*/vis.html > /dev/null 2>&1; then
   $PY analysis/gait_analysis.py
 fi
 $PY analysis/gait_table.py > /dev/null
+$PY analysis/gait_tracks.py > /dev/null
 mkdir -p build
 ~/.local/bin/tectonic --keep-logs --outdir build main.tex
 echo "PDF: $(pwd)/build/main.pdf"

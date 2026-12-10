@@ -6,5 +6,3 @@ A likely reason for the gap is that the SIGReg loss has no negatives. For a fixe
 Removing the negatives also did not reduce the training time. At depth 32, a SIGReg run took about 3.8 hours and an InfoNCE run about 3.5 hours. With a batch size of 512, computing the contrastive scores is cheap compared to the forward and backward passes of the encoders, while SIGReg adds the cost of the random projections.
 
 The results only cover the humanoid task with a budget of 100 million steps. The learning rate and architecture were taken from Scaling-CRL and not tuned for SIGReg. The intervals in \cref{tab:main} are computed over repeated runs and not over ten independent seeds, and the representation analysis uses trajectories from only two policies. Given how large the gap between SIGReg and InfoNCE is, I do not expect these limitations to change the main result.
-
-The individual baseline scores are listed in \cref{tab:seeds} and all SIGReg settings in \cref{tab:lambda}.

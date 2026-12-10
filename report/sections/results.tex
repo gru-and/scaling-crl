@@ -28,7 +28,9 @@ Depth & TaG & InfoNCE & SIGReg & InfoNCE & SIGReg & InfoNCE & SIGReg & $p$ \\
   \label{fig:curves}
 \end{figure}
 
-\Cref{fig:curves} shows that the InfoNCE runs vary a lot at depths 8 and 16. At depth 16, nine of the ten runs learned to walk to the goal, and the two runs with seed 5000 ended at 647 and 48 steps. At depth 32 all ten runs learned to walk. My baseline shows the same depth trend as the paper, but all scores are lower, with the largest difference at depth 8 (151 compared to 562 steps). For SIGReg, the success rate increased with depth while the time at goal stayed almost constant.
+\Cref{fig:curves} shows that the InfoNCE runs vary a lot at depths 8 and 16. At depth 8, eight of the nine runs finished at 160 steps or fewer and one reached 532. At depth 16 it was the other way round: nine of the ten runs learned to walk to the goal, and the two runs with seed 5000 ended at 647 and 48 steps. At depth 32 all ten runs learned to walk, with final scores between 584 and 696 steps. My baseline shows the same depth trend as the paper, but all scores are lower, with the largest difference at depth 8 (151 compared to 562 steps).
+
+Between depths 8 and 32, the InfoNCE success rate stayed at 0.91, while the mean episode length rose from 207 to 703 steps (\cref{tab:main}). The deeper agents mainly gained by staying upright longer. For SIGReg, the success rate increased with depth while the time at goal stayed almost constant.
 
 \input{sections/results_check}
 \input{sections/results_sweep}

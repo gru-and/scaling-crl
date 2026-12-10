@@ -49,8 +49,26 @@ def main():
             rows.append(" & ".join([name, f"{r.critic_depth:g}", f"{r.runs:g}", f"{r.fall_step:.0f}",
                                     f"{r.progress:.1f}"] + [f"{100 * r[c]:.0f}" for c in ["walk+stay", "lunge", "fall"]]) + r" \\")
     (ROOT / "tables" / "gait.tex").write_text("\n".join(rows) + "\n")
+    write_depth32_table(df)
     pd.set_option("display.width", 200)
     print(t.round(2).to_string())
+
+
+def write_depth32_table(df):
+    """Outcome table of the depth-32 policies for the results section (tables/gait_d32.tex)."""
+    policies = [("InfoNCE", "InfoNCE"),
+                ("SIGReg-C, $\\lambda=0.02$", "SIGReg, main ($\\lambda=0.02$)"),
+                ("SIGReg-C, LeJEPA form, $\\lambda=0.05$", "SIGReg, LeJEPA form ($\\lambda=0.05$)")]
+    d = df[df.critic_depth == 32]
+    frac = (d.progress_alive / d.start_dist).clip(0, 1)
+    rows = []
+    for lab, name in policies:
+        x, f = d[d.label == lab], frac[d.label == lab]
+        share = [f"{100 * (x.gait == c).mean():.0f}\\%" for c in ["walk+stay", "lunge", "fall"]]
+        rows.append(" & ".join([name, f"{len(x)} ({x.run.nunique()})"] + share + [
+            f"{x.first_fall.median():.0f}",
+            f"{f.median():.2f} ({f.quantile(0.25):.2f}--{f.quantile(0.75):.2f})"]) + r" \\")
+    (ROOT / "tables" / "gait_d32.tex").write_text("\n".join(rows) + "\n", newline="\n")
 
 
 if __name__ == "__main__":

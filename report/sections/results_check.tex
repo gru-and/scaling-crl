@@ -1,9 +1,19 @@
 \paragraph{Rollout inspection.}
-I also looked at ten stored rollouts of each final policy. At depth 32, the InfoNCE agents stayed upright inside the goal radius for at least 50 steps in 81\% of these rollouts and the main SIGReg agents in 2\%. The SIGReg agents fell after a median of 44 steps. \Cref{fig:gait} shows for every rollout how far the agent got towards the target before it fell. The 87 main SIGReg rollouts in the ``other fall'' group got a median of 53\% of the way to the target. In 11 rollouts the agent reached the target and fell within 10 steps (lunge), which still counts as a success.
+I also looked at ten stored rollouts of each final policy (\cref{tab:gait}). At depth 32, the InfoNCE agents stood at the goal for at least 50 steps in 81\% of the rollouts, and in 54\% they did not fall at all. The main SIGReg agents stood at the goal in 2\% of the rollouts. They fell after a median of 44 steps and covered a median of 58\% of the distance to the target. In 11\% of their rollouts they reached the target and fell within 10 steps (lunge), which still counts as a success. The tuned SIGReg agents got further (median 96\% of the distance), but they also fell, after a median of 66 steps.
 
-\begin{figure}[!htb]
-  \centering
-  \includegraphics[width=\linewidth]{gait_tracks.pdf}
-  \caption{Progress of the final depth-32 policies towards the target, from ten stored rollouts per run. Each line is one rollout and shows how far the torso got along the start--target line before the agent fell (or until the end of the episode), as a fraction of the start distance; the dashed line marks the target. Rollouts are grouped by outcome: stood at the goal for at least 50 steps, lunge (reached the goal and fell within 10 steps), or other fall.}
-  \label{fig:gait}
-\end{figure}
+\begin{table}[htbp]
+\centering
+\caption{Outcomes of the stored rollouts of the final depth-32 policies (ten per run). \emph{Stood}: upright within the goal radius for at least 50 steps; \emph{lunge}: reached the goal and fell within 10 steps; \emph{other}: all remaining rollouts, which end with a fall. Fall step 1000 means that the median rollout did not fall. Progress is the distance covered towards the target before falling, as a fraction of the start distance (median and interquartile range).}
+\label{tab:gait}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & Rollouts & \multicolumn{3}{c}{Outcome} & Median & \\
+\cmidrule(lr){3-5}
+Policy & (runs) & Stood & Lunge & Other & fall step & Progress \\
+\midrule
+\tabinput{tables/gait_d32.tex}
+\bottomrule
+\end{tabular}
+\end{table}

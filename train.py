@@ -63,7 +63,7 @@ class Args:
 
     max_replay_size: int = 10000
     min_replay_size: int = 1000
-    
+
     unroll_length: int  = 62
 
     critic_network_width: int = 256
@@ -72,12 +72,12 @@ class Args:
     critic_depth: int = 4
     actor_skip_connections: int = 0 # 0 for no skip connections, >= 0 means the frequency of skip connections (every N layers)
     critic_skip_connections: int = 0 # 0 for no skip connections, >= 0 means the frequency of skip connections (every N layers)
-    
+
     num_episodes_per_env: int = 1 #recommended to keep at 1
     training_steps_multiplier: int = 1 #recommended to keep at 1
     use_all_batches: int = 0 # recommended to keep at 0
     num_sgd_batches_per_training_step: int = 800
-    
+
     eval_actor: int = 0 # recommended to keep at 0
     # if 0, use deterministic actor for evaluation
     # if 1, use stochastic actor for evaluation
@@ -88,13 +88,24 @@ class Args:
     # if 1, use stochastic actor for exploration/collecting data
     # if 2, sample two actions and take the one with the higher Q value
     # if K >= 2, sample K actions and take the one with the highest Q value
-    
+
     entropy_param: float = 0.5
     disable_entropy: int = 0
     use_relu: int = 0
     num_render: int = 10
     save_buffer: int = 0
-    
+
+    # Critic loss selection
+    loss: str = "contrastive"       # "contrastive" (InfoNCE), "sigreg" (LeJEPA) or "hybrid" (InfoNCE + beta * SIGReg)
+    sigreg_lambda: float = 0.02     # LeJEPA trade-off: sigreg * lamb + inv * (1 - lamb)
+    sigreg_form: str = "sum"        # "sum": lamb * (S_sa + S_g) + (1 - lamb) * MSE(sa, g)
+                                    # "lejepa": exact LeJEPA with V=2 views, i.e. views pulled to their mean
+                                    #           (= MSE / 4) and SIGReg averaged over the regularised views
+    sigreg_targets: str = "both"    # "both": SIGReg on sa and g embeddings, "sa": only on sa embeddings
+    sigreg_beta: float = 0.01       # hybrid: weight of SIGReg added to the InfoNCE loss
+    sigreg_knots: int = 17          # number of quadrature knots for Epps-Pulley
+    sigreg_num_slices: int = 256    # number of random 1-D slices
+
     # to be filled in runtime
     env_steps_per_actor_step : int = 0
     """number of env steps per actor step (computed in runtime)"""
@@ -135,17 +146,17 @@ class SA_encoder(nn.Module):
 
         lecun_unfirom = variance_scaling(1/3, "fan_in", "uniform")
         bias_init = nn.initializers.zeros
-        
+
         if self.norm_type == "layer_norm":
             normalize = lambda x: nn.LayerNorm()(x)
         else:
             normalize = lambda x: x
-        
+
         if self.use_relu:
             activation = nn.relu
         else:
             activation = nn.swish
-            
+
         x = jnp.concatenate([s, a], axis=-1)
         #Initial layer
         x = nn.Dense(self.network_width, kernel_init=lecun_unfirom, bias_init=bias_init)(x)
@@ -157,7 +168,7 @@ class SA_encoder(nn.Module):
         #Final layer
         x = nn.Dense(64, kernel_init=lecun_unfirom, bias_init=bias_init)(x)
         return x
-    
+
 class G_encoder(nn.Module):
     norm_type = "layer_norm"
     network_width: int = 1024
@@ -174,12 +185,12 @@ class G_encoder(nn.Module):
             normalize = lambda x: nn.LayerNorm()(x)
         else:
             normalize = lambda x: x
-        
+
         if self.use_relu:
             activation = nn.relu
         else:
             activation = nn.swish
-        
+
         x = g
         #Initial layer
         x = nn.Dense(self.network_width, kernel_init=lecun_unfirom, bias_init=bias_init)(x)
@@ -191,7 +202,7 @@ class G_encoder(nn.Module):
         #Final layer
         x = nn.Dense(64, kernel_init=lecun_unfirom, bias_init=bias_init)(x)
         return x
-  
+
 class Actor(nn.Module):
     action_size: int
     norm_type = "layer_norm"
@@ -208,7 +219,7 @@ class Actor(nn.Module):
             normalize = lambda x: nn.LayerNorm()(x)
         else:
             normalize = lambda x: x
-            
+
         if self.use_relu:
             activation = nn.relu
         else:
@@ -216,7 +227,7 @@ class Actor(nn.Module):
 
         lecun_unfirom = variance_scaling(1/3, "fan_in", "uniform")
         bias_init = nn.initializers.zeros
-    
+
         #Initial layer
         x = nn.Dense(self.network_width, kernel_init=lecun_unfirom, bias_init=bias_init)(x)
         x = normalize(x)
@@ -227,11 +238,35 @@ class Actor(nn.Module):
         #Final layer
         mean = nn.Dense(self.action_size, kernel_init=lecun_unfirom, bias_init=bias_init)(x)
         log_std = nn.Dense(self.action_size, kernel_init=lecun_unfirom, bias_init=bias_init)(x)
-        
+
         log_std = nn.tanh(log_std)
         log_std = self.LOG_STD_MIN + 0.5 * (self.LOG_STD_MAX - self.LOG_STD_MIN) * (log_std + 1)  # From SpinUp / Denis Yarats
 
         return mean, log_std
+
+def sigreg_loss(proj, key, knots=17, num_slices=256):
+    """SIGReg loss from LeJEPA (Balestriero & LeCun, 2025).
+
+    Sliced Epps-Pulley test measuring distance of `proj` from an isotropic
+    standard Gaussian. `proj` has shape (N, D); returns a scalar.
+    """
+    t = jnp.linspace(0.0, 3.0, knots, dtype=jnp.float32)
+    dt = 3.0 / (knots - 1)
+    weights = jnp.full((knots,), 2 * dt, dtype=jnp.float32)
+    weights = weights.at[0].set(dt).at[-1].set(dt)
+    window = jnp.exp(-0.5 * t ** 2)
+    phi = window
+    weights = weights * window
+
+    D = proj.shape[-1]
+    A = jax.random.normal(key, (D, num_slices), dtype=proj.dtype)
+    A = A / jnp.linalg.norm(A, axis=0, keepdims=True)
+    sliced = proj @ A                                  # (N, num_slices)
+    x_t = sliced[..., None] * t                        # (N, num_slices, knots)
+    err = (jnp.cos(x_t).mean(axis=-3) - phi) ** 2 \
+        + jnp.sin(x_t).mean(axis=-3) ** 2              # (num_slices, knots)
+    statistic = (err @ weights) * proj.shape[-2]       # (num_slices,)
+    return statistic.mean()
 
 
 @flax.struct.dataclass
@@ -264,7 +299,14 @@ def save_params(path: str, params: Any):
 if __name__ == "__main__":
 
     args = tyro.cli(Args)
-    
+
+    if args.loss not in {"contrastive", "sigreg", "hybrid"}:
+        raise ValueError(f"Unknown --loss '{args.loss}'. Expected contrastive, sigreg or hybrid")
+    if args.sigreg_form not in {"sum", "lejepa"}:
+        raise ValueError(f"Unknown --sigreg_form '{args.sigreg_form}'. Expected sum or lejepa")
+    if args.sigreg_targets not in {"both", "sa"}:
+        raise ValueError(f"Unknown --sigreg_targets '{args.sigreg_targets}'. Expected both or sa")
+
     # Print every arg
     print("Arguments:", flush=True)
     for arg, value in vars(args).items():
@@ -282,15 +324,15 @@ if __name__ == "__main__":
 
     args.num_training_steps_per_epoch = (args.total_env_steps - args.num_prefill_env_steps) // (args.num_epochs * args.env_steps_per_actor_step)
     print(f"num_training_steps_per_epoch: {args.num_training_steps_per_epoch}", flush=True)
-    
+
     run_name = f"{args.env_id}{'_' + args.eval_env_id if args.eval_env_id else ''}_{args.batch_size}_{args.total_env_steps}_nenvs:{args.num_envs}_criticwidth:{args.critic_network_width}_actorwidth:{args.actor_network_width}_criticdepth:{args.critic_depth}_actordepth:{args.actor_depth}_actorskip:{args.actor_skip_connections}_criticskip:{args.critic_skip_connections}_{args.seed}"
     print(f"run_name: {run_name}", flush=True)
-    
+
     if args.track:
 
         if args.wandb_group ==  '.':
             args.wandb_group = None
-            
+
         wandb.init(
             project=args.wandb_project_name,
             entity=args.wandb_entity,
@@ -306,7 +348,7 @@ if __name__ == "__main__":
         if args.wandb_mode == 'offline':
             wandb_osh.set_log_level("ERROR")
             trigger_sync = TriggerWandbSyncHook()
-        
+
     if args.checkpoint:
         from pathlib import Path
         from datetime import datetime
@@ -379,7 +421,7 @@ if __name__ == "__main__":
                 args.obs_dim = 29
                 args.goal_start_idx = 0
                 args.goal_end_idx = 2
-        
+
         elif env_id == "ant_ball":
             from envs.ant_ball import AntBall
             env = AntBall(
@@ -401,7 +443,7 @@ if __name__ == "__main__":
             args.obs_dim = 31
             args.goal_start_idx = 0
             args.goal_end_idx = 2
-            
+
         elif env_id == "humanoid":
             from envs.humanoid import Humanoid
             env = Humanoid(
@@ -413,7 +455,7 @@ if __name__ == "__main__":
             args.obs_dim = 268
             args.goal_start_idx = 0
             args.goal_end_idx = 3
-            
+
         elif "humanoid" in env_id and "maze" in env_id:
             from envs.humanoid_maze import HumanoidMaze
             env = HumanoidMaze(
@@ -425,7 +467,7 @@ if __name__ == "__main__":
             args.goal_start_idx = 0
             args.goal_end_idx = 3
 
-            
+
         elif env_id == "arm_reach":
             from envs.manipulation.arm_reach import ArmReach
             env = ArmReach(
@@ -435,7 +477,7 @@ if __name__ == "__main__":
             args.obs_dim = 13
             args.goal_start_idx = 7
             args.goal_end_idx = 10
-            
+
         elif env_id == "arm_binpick_easy":
             from envs.manipulation.arm_binpick_easy import ArmBinpickEasy
             env = ArmBinpickEasy(
@@ -445,7 +487,7 @@ if __name__ == "__main__":
             args.obs_dim = 17
             args.goal_start_idx = 0
             args.goal_end_idx = 3
-            
+
         elif env_id == "arm_binpick_hard":
             from envs.manipulation.arm_binpick_hard import ArmBinpickHard
             env = ArmBinpickHard(
@@ -455,7 +497,7 @@ if __name__ == "__main__":
             args.obs_dim = 17
             args.goal_start_idx = 0
             args.goal_end_idx = 3
-            
+
         elif env_id == "arm_binpick_easy_EEF":
             from envs.manipulation.arm_binpick_easy_EEF import ArmBinpickEasyEEF
             env = ArmBinpickEasyEEF(
@@ -465,7 +507,7 @@ if __name__ == "__main__":
             args.obs_dim = 11
             args.goal_start_idx = 0
             args.goal_end_idx = 3
-        
+
         elif "arm_grasp" in env_id: # either arm_grasp or arm_grasp_0.5, etc
             from envs.manipulation.arm_grasp import ArmGrasp
             cube_noise_scale = float(env_id[10:]) if len(env_id) > 9 else 0.3
@@ -477,7 +519,7 @@ if __name__ == "__main__":
             args.obs_dim = 23
             args.goal_start_idx = 16
             args.goal_end_idx = 23
-        
+
         elif env_id == "arm_push_easy":
             from envs.manipulation.arm_push_easy import ArmPushEasy
             env = ArmPushEasy(
@@ -487,7 +529,7 @@ if __name__ == "__main__":
             args.obs_dim = 17
             args.goal_start_idx = 0
             args.goal_end_idx = 3
-        
+
         elif env_id == "arm_push_hard":
             from envs.manipulation.arm_push_hard import ArmPushHard
             env = ArmPushHard(
@@ -500,9 +542,9 @@ if __name__ == "__main__":
 
         else:
             raise NotImplementedError
-        
+
         return env
-        
+
     env = make_env()
     env = envs.training.wrap(
         env,
@@ -514,13 +556,13 @@ if __name__ == "__main__":
     env_keys = jax.random.split(env_key, args.num_envs)
     env_state = jax.jit(env.reset)(env_keys)
     env.step = jax.jit(env.step)
-    
+
     print(f"obs_size: {obs_size}, action_size: {action_size}", flush=True)
-    
-    
+
+
     if not args.eval_env_id:
         args.eval_env_id = args.env_id
-        
+
     # make eval env
     eval_env = make_env(args.eval_env_id)
     eval_env = envs.training.wrap(
@@ -546,11 +588,11 @@ if __name__ == "__main__":
     sa_encoder_params = sa_encoder.init(sa_key, np.ones([1, args.obs_dim]), np.ones([1, action_size]))
     g_encoder = G_encoder(network_width=args.critic_network_width, network_depth=args.critic_depth, skip_connections=args.critic_skip_connections, use_relu=args.use_relu)
     g_encoder_params = g_encoder.init(g_key, np.ones([1, args.goal_end_idx - args.goal_start_idx]))
-    
+
     critic_state = TrainState.create(
         apply_fn=None,
         params={
-            "sa_encoder": sa_encoder_params, 
+            "sa_encoder": sa_encoder_params,
             "g_encoder": g_encoder_params
             },
         tx=optax.adam(learning_rate=args.critic_lr),
@@ -564,7 +606,7 @@ if __name__ == "__main__":
         params={"log_alpha": log_alpha},
         tx=optax.adam(learning_rate=args.alpha_lr),
     )
-    
+
     # Trainstate
     training_state = TrainingState(
         env_steps=jnp.zeros(()),
@@ -595,7 +637,7 @@ if __name__ == "__main__":
         buffer.insert_internal = jax.jit(buffer.insert_internal)
         buffer.sample_internal = jax.jit(buffer.sample_internal)
         return buffer
-    
+
     replay_buffer = jit_wrap(
             TrajectoryUniformSamplingQueue(
                 max_replay_size=args.max_replay_size,
@@ -613,7 +655,7 @@ if __name__ == "__main__":
 
         nstate = env.step(env_state, actions)
         state_extras = {x: nstate.info[x] for x in extra_fields}
-        
+
         return nstate, Transition(
             observation=env_state.obs,
             action=actions,
@@ -621,7 +663,7 @@ if __name__ == "__main__":
             discount=1-nstate.done,
             extras={"state_extras": state_extras},
         )
-    
+
     def actor_step(training_state, env, env_state, key, extra_fields):
         means, log_stds = actor.apply(training_state.actor_state.params, env_state.obs)
         stds = jnp.exp(log_stds)
@@ -629,7 +671,7 @@ if __name__ == "__main__":
 
         nstate = env.step(env_state, actions)
         state_extras = {x: nstate.info[x] for x in extra_fields}
-        
+
         return nstate, Transition(
             observation=env_state.obs,
             action=actions,
@@ -637,49 +679,49 @@ if __name__ == "__main__":
             discount=1-nstate.done,
             extras={"state_extras": state_extras},
         )
-        
+
     def multi_sample_actor_step(training_state, env, env_state, key, K, extra_fields):
         # Get K sets of actions from the actor
         keys = jax.random.split(key, K)
         means, log_stds = actor.apply(training_state.actor_state.params, env_state.obs)
         stds = jnp.exp(log_stds)
-        
+
         actions = jnp.stack([
             nn.tanh(means + stds * jax.random.normal(k, shape=means.shape, dtype=means.dtype))
             for k in keys
         ])
-        
+
         state = env_state.obs[:, :args.obs_dim]
         goal = env_state.obs[:, args.obs_dim:]
-        
+
         sa_reprs = jax.vmap(
             lambda a: sa_encoder.apply(
-                training_state.critic_state.params["sa_encoder"], 
-                state, 
+                training_state.critic_state.params["sa_encoder"],
+                state,
                 a
             )
         )(actions)
-        
+
         g_repr = g_encoder.apply(
-            training_state.critic_state.params["g_encoder"], 
+            training_state.critic_state.params["g_encoder"],
             goal
-        ) 
+        )
 
         q_values = -jnp.sqrt(
             jnp.sum((sa_reprs - g_repr) ** 2, axis=-1)
         )
-        
+
         best_action_idx = jnp.argmax(q_values, axis=0)
         best_actions = jnp.take_along_axis(
             actions,
             best_action_idx[None, :, None],
             axis=0
         )[0]
-        
+
         # Step environment with best actions
         nstate = env.step(env_state, best_actions)
         state_extras = {x: nstate.info[x] for x in extra_fields}
-        
+
         return nstate, Transition(
             observation=env_state.obs,
             action=best_actions,
@@ -687,8 +729,8 @@ if __name__ == "__main__":
             discount=1-nstate.done,
             extras={"state_extras": state_extras},
         )
-    
-    
+
+
 
     @jax.jit
     def get_experience(training_state, env_state, buffer_state, key):
@@ -720,7 +762,7 @@ if __name__ == "__main__":
                 env_state,
                 buffer_state,
                 key,
-            
+
             )
             training_state = training_state.replace(
                 env_steps=training_state.env_steps + args.env_steps_per_actor_step,
@@ -733,7 +775,7 @@ if __name__ == "__main__":
     def update_actor_and_alpha(transitions, training_state, key):
         actor_batch_size = args.batch_size
         transitions = jax.tree_util.tree_map(
-            lambda x: x[:actor_batch_size], 
+            lambda x: x[:actor_batch_size],
             transitions
         )
         def actor_loss(actor_params, critic_params, log_alpha, transitions, key):
@@ -768,7 +810,7 @@ if __name__ == "__main__":
             alpha = jnp.exp(alpha_params["log_alpha"])
             alpha_loss = alpha * jnp.mean(jax.lax.stop_gradient(-log_prob - target_entropy))
             return jnp.mean(alpha_loss)
-        
+
         (actorloss, log_prob), actor_grad = jax.value_and_grad(actor_loss, has_aux=True)(training_state.actor_state.params, training_state.critic_state.params, training_state.alpha_state.params['log_alpha'], transitions, key)
         new_actor_state = training_state.actor_state.apply_gradients(grads=actor_grad)
 
@@ -780,7 +822,7 @@ if __name__ == "__main__":
         metrics = {
             "sample_entropy": -log_prob,
             "actor_loss": actorloss,
-            "alph_aloss": alphaloss,   
+            "alph_aloss": alphaloss,
             "log_alpha": training_state.alpha_state.params["log_alpha"],
         }
 
@@ -790,19 +832,54 @@ if __name__ == "__main__":
     def update_critic(transitions, training_state, key):
         critic_batch_size = args.batch_size
         transitions = jax.tree_util.tree_map(
-            lambda x: x[:critic_batch_size], 
+            lambda x: x[:critic_batch_size],
             transitions
         )
         def critic_loss(critic_params, transitions, key):
             sa_encoder_params, g_encoder_params = critic_params["sa_encoder"], critic_params["g_encoder"]
-            
+
             obs = transitions.observation[:, :args.obs_dim]
             action = transitions.action
-            
+
             sa_repr = sa_encoder.apply(sa_encoder_params, obs, action)
             g_repr = g_encoder.apply(g_encoder_params, transitions.observation[:, args.obs_dim:])
-             
-            # InfoNCE
+
+            if args.loss == "sigreg":
+                # LeJEPA-style: invariance + SIGReg regularization
+                inv_loss = jnp.mean((sa_repr - g_repr) ** 2)
+
+                sa_key, g_key = jax.random.split(key)
+                s_sa = sigreg_loss(sa_repr, sa_key,
+                                   knots=args.sigreg_knots,
+                                   num_slices=args.sigreg_num_slices)
+                s_g = sigreg_loss(g_repr, g_key,
+                                  knots=args.sigreg_knots,
+                                  num_slices=args.sigreg_num_slices)
+                if args.sigreg_targets == "sa":
+                    s_g = jax.lax.stop_gradient(s_g)
+                    reg, num_reg = s_sa, 1
+                else:
+                    reg, num_reg = s_sa + s_g, 2
+                sigreg = s_sa + s_g  # logged value is comparable across settings
+
+                lamb = args.sigreg_lambda
+                if args.sigreg_form == "lejepa":
+                    # ||z_v - mean(z_1, z_2)||^2 = ||z_1 - z_2||^2 / 4 for both views
+                    critic_loss = lamb * reg / num_reg + (1.0 - lamb) * 0.25 * inv_loss
+                else:
+                    critic_loss = lamb * reg + (1.0 - lamb) * inv_loss
+
+                # placeholders so the return signature is unchanged
+                logsumexp = jnp.zeros(1)
+                I = jnp.zeros(1)
+                correct = jnp.zeros(1)
+                logits_pos = jnp.zeros(1)
+                logits_neg = jnp.zeros(1)
+
+                aux = (logsumexp, I, correct, logits_pos, logits_neg, inv_loss, sigreg)
+                return critic_loss, aux
+
+            # InfoNCE (default contrastive)
             logits = -jnp.sqrt(jnp.sum((sa_repr[:, None, :] - g_repr[None, :, :]) ** 2, axis=-1))       # shape = BxB
             critic_loss = -jnp.mean(jnp.diag(logits) - jax.nn.logsumexp(logits, axis=1))
 
@@ -810,12 +887,31 @@ if __name__ == "__main__":
             logsumexp = jax.nn.logsumexp(logits + 1e-6, axis=1)
             critic_loss += args.logsumexp_penalty_coeff * jnp.mean(logsumexp**2)
 
-            I, correct, logits_pos, logits_neg = jnp.zeros(1), jnp.zeros(1), jnp.zeros(1), jnp.zeros(1)
-                
+            I = jnp.zeros(1)
+            correct = jnp.argmax(logits, axis=1) == jnp.arange(logits.shape[0])
+            logits_pos = jnp.mean(jnp.diag(logits))
+            logits_neg = jnp.mean(logits)
+            inv_loss = jnp.mean((sa_repr - g_repr) ** 2)
 
-            return critic_loss, (logsumexp, I, correct, logits_pos, logits_neg)
-            
-        (loss, (logsumexp, I, correct, logits_pos, logits_neg)), grad = jax.value_and_grad(critic_loss, has_aux=True)(training_state.critic_state.params, transitions, key)
+            if args.loss == "hybrid":
+                # InfoNCE + beta * SIGReg on both encoders
+                sa_key, g_key = jax.random.split(key)
+                sigreg = sigreg_loss(sa_repr, sa_key,
+                                     knots=args.sigreg_knots,
+                                     num_slices=args.sigreg_num_slices) \
+                       + sigreg_loss(g_repr, g_key,
+                                     knots=args.sigreg_knots,
+                                     num_slices=args.sigreg_num_slices)
+                critic_loss += args.sigreg_beta * sigreg
+            else:
+                sigreg = jax.lax.stop_gradient(
+                    sigreg_loss(sa_repr, key, knots=args.sigreg_knots, num_slices=args.sigreg_num_slices)
+                    + sigreg_loss(g_repr, key, knots=args.sigreg_knots, num_slices=args.sigreg_num_slices))
+
+            aux = (logsumexp, I, correct, logits_pos, logits_neg, inv_loss, sigreg)
+            return critic_loss, aux
+
+        (loss, (logsumexp, I, correct, logits_pos, logits_neg, inv_loss, sigreg)), grad = jax.value_and_grad(critic_loss, has_aux=True)(training_state.critic_state.params, transitions, key)
         new_critic_state = training_state.critic_state.apply_gradients(grads=grad)
         training_state = training_state.replace(critic_state = new_critic_state)
 
@@ -825,10 +921,12 @@ if __name__ == "__main__":
             "logits_neg": logits_neg,
             "logsumexp": logsumexp.mean(),
             "critic_loss": loss,
+            "inv_loss": inv_loss,
+            "sigreg_loss": sigreg,
         }
 
         return training_state, metrics
-    
+
     @jax.jit
     def sgd_step(carry, transitions):
         training_state, key = carry
@@ -843,13 +941,13 @@ if __name__ == "__main__":
         metrics = {}
         metrics.update(actor_metrics)
         metrics.update(critic_metrics)
-        
+
         return (training_state, key,), metrics
 
     @jax.jit
     def training_step(training_state, env_state, buffer_state, key, t):
         experience_key1, experience_key2, sampling_key, training_key, sgd_batches_key = jax.random.split(key, 5)
-        
+
         # update buffer
         env_state, buffer_state = get_experience(
             training_state,
@@ -861,7 +959,7 @@ if __name__ == "__main__":
         training_state = training_state.replace(
             env_steps=training_state.env_steps + args.env_steps_per_actor_step,
         )
-            
+
         transitions_list = []
         for _ in range(args.num_episodes_per_env):
             buffer_state, new_transitions = replay_buffer.sample(buffer_state)
@@ -878,36 +976,36 @@ if __name__ == "__main__":
         transitions = jax.vmap(TrajectoryUniformSamplingQueue.flatten_crl_fn, in_axes=(None, 0, 0))(
             (args.gamma, args.obs_dim, args.goal_start_idx, args.goal_end_idx), transitions, batch_keys
         )
-        
+
         transitions = jax.tree_util.tree_map(
             lambda x: jnp.reshape(x, (-1,) + x.shape[2:], order="F"),
             transitions,
         )
-        
-              
+
+
         permutation = jax.random.permutation(experience_key2, len(transitions.observation))
         transitions = jax.tree_util.tree_map(lambda x: x[permutation], transitions)
-        
+
         # I added this code, so as to ensure len(transitions.observation) is divisible by batch_size
         num_full_batches = len(transitions.observation) // args.batch_size
         transitions = jax.tree_util.tree_map(lambda x: x[:num_full_batches * args.batch_size], transitions)
-        
+
         transitions = jax.tree_util.tree_map(
             lambda x: jnp.reshape(x, (-1, args.batch_size) + x.shape[1:]),
             transitions,
         )
-        
+
         if args.use_all_batches == 0:
             num_total_batches = transitions.observation.shape[0]
             selected_indices = jax.random.permutation(
-                sgd_batches_key, 
+                sgd_batches_key,
                 num_total_batches
             )[:args.num_sgd_batches_per_training_step]
             transitions = jax.tree_util.tree_map(
-                lambda x: x[selected_indices], 
+                lambda x: x[selected_indices],
                 transitions
-            )        
-        
+            )
+
         # take actor-step worth of training-step
         (training_state, _,), metrics = jax.lax.scan(sgd_step, (training_state, training_key), transitions)
 
@@ -919,7 +1017,7 @@ if __name__ == "__main__":
         env_state,
         buffer_state,
         key,
-    ):  
+    ):
         @jax.jit
         def f(carry, t):
             ts, es, bs, k = carry
@@ -929,7 +1027,7 @@ if __name__ == "__main__":
 
         (training_state, env_state, buffer_state, key), metrics = jax.lax.scan(f, (training_state, env_state, buffer_state, key), jnp.arange(args.num_training_steps_per_epoch * args.training_steps_multiplier))
 
-        
+
         metrics["buffer_current_size"] = replay_buffer.size(buffer_state)
         return training_state, env_state, buffer_state, metrics
 
@@ -938,7 +1036,7 @@ if __name__ == "__main__":
     training_state, env_state, buffer_state, _ = prefill_replay_buffer(
         training_state, env_state, buffer_state, prefill_key
     )
-    
+
 
     if args.eval_actor == 0:
         '''Setting up evaluator'''
@@ -949,7 +1047,7 @@ if __name__ == "__main__":
             episode_length=args.episode_length,
             key=eval_env_key,
         )
-        
+
     elif args.eval_actor == 1:
         key, eval_actor_key = jax.random.split(key)
         evaluator = CrlEvaluator(
@@ -965,16 +1063,16 @@ if __name__ == "__main__":
             episode_length=args.episode_length,
             key=eval_env_key,
         )
-    
+
     elif args.eval_actor > 1:
         key, eval_actor_key = jax.random.split(key)
         evaluator = CrlEvaluator(
             # Replace deterministic_actor_step with a partial function of multi_sample_actor_step
             lambda training_state, env, env_state, extra_fields: multi_sample_actor_step(
-                training_state, 
-                env, 
-                env_state, 
-                eval_actor_key, 
+                training_state,
+                env,
+                env_state,
+                eval_actor_key,
                 args.eval_actor,
                 extra_fields
             ),
@@ -983,18 +1081,18 @@ if __name__ == "__main__":
             episode_length=args.episode_length,
             key=eval_env_key,
         )
-    
+
 
     training_walltime = 0
     print('starting training....', flush=True)
-    start_time = time.time() 
+    start_time = time.time()
     for ne in range(args.num_epochs):
-        
+
         t = time.time()
 
         key, epoch_key = jax.random.split(key)
         training_state, env_state, buffer_state, metrics = training_epoch(training_state, env_state, buffer_state, epoch_key)
-        
+
         metrics = jax.tree_util.tree_map(jnp.mean, metrics)
         metrics = jax.tree_util.tree_map(lambda x: x.block_until_ready(), metrics)
 
@@ -1006,6 +1104,7 @@ if __name__ == "__main__":
             "training/sps": sps,
             "training/walltime": training_walltime,
             "training/envsteps": training_state.env_steps.item(),
+            "training/loss": args.loss,
             **{f"training/{name}": value for name, value in metrics.items()},
         }
 
@@ -1019,23 +1118,23 @@ if __name__ == "__main__":
                 params = (training_state.alpha_state.params, training_state.actor_state.params, training_state.critic_state.params)
                 path = f"{save_path}/step_{int(training_state.env_steps)}.pkl"
                 save_params(path, params)
-        
+
         if args.track:
             wandb.log(metrics, step=ne)
 
             if args.wandb_mode == 'offline':
                 trigger_sync()
-        
+
         hours_passed = (time.time() - start_time) / 3600
         print(f"Time elapsed: {hours_passed:.3f} hours", flush=True)
 
-    
+
     if args.checkpoint:
         # Save current policy and critic params.
         params = (training_state.alpha_state.params, training_state.actor_state.params, training_state.critic_state.params)
         path = f"{save_path}/final.pkl"
         save_params(path, params)
-        
+
     # After training is complete, render the final policy
     if args.capture_vis:
         def render_policy(training_state, save_path):
@@ -1045,38 +1144,38 @@ if __name__ == "__main__":
                 means, _ = actor.apply(actor_params, env_state.obs)
                 actions = nn.tanh(means)
                 next_state = env.step(env_state, actions)
-                return next_state, env_state 
-            
+                return next_state, env_state
+
             rollout_states = []
             for i in range(args.num_render):
                 env = make_env(args.eval_env_id)
-                
+
                 rng = jax.random.PRNGKey(seed=i+1)
                 env_state = jax.jit(env.reset)(rng)
-                
+
                 for _ in range(args.vis_length):
                     env_state, current_state = policy_step(env_state, training_state.actor_state.params)
                     rollout_states.append(current_state.pipeline_state)
-            
+
             # Render and save
             html_string = html.render(env.sys, rollout_states)
             render_path = f"{save_path}/vis.html"
             with open(render_path, "w") as f:
                 f.write(html_string)
             wandb.log({"vis": wandb.Html(html_string)})
-            
+
         print("Rendering final policy...", flush=True)
         try:
             render_policy(training_state, save_path)
         except Exception as e:
             print(f"Error rendering final policy: {e}", flush=True)
-        
+
     #After training is complete, save the Args
     if args.checkpoint:
         with open(f"{save_path}/args.pkl", 'wb') as f:
             pickle.dump(args, f)
         print(f"Saved args to {save_path}/args.pkl", flush=True)
-        
+
     #After training is complete, save the replay buffer (if save_buffer is 1, this takes a lot of memory)
     if args.checkpoint:
         if args.save_buffer:

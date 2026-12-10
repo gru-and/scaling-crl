@@ -7,3 +7,9 @@ uv.lock
 ./envs/__pycache__/*
 *.venv/
 /runs/*
+wandb.key
+report/.venv/
+report/build/
+report/logs/
+report/data/*.log
+report/data/repr_dataset.npz

@@ -9,7 +9,7 @@
 export XLA_FLAGS="--xla_disable_hlo_passes=hlo-rematerialization"
 
 environments=( "humanoid" )
-network_depths=( 4 8 16 32 )
+network_depths=( 16 4 8 32 )
 seeds=( 1000 2000 3000 4000 5000 )
 
 for env in ${environments[@]}; do
@@ -29,6 +29,8 @@ for env in ${environments[@]}; do
           --vis_length 1000 \
           --save_buffer 0 \
           --seed $seed \
+          --loss "sigreg" \
+          --sigreg_lambda 0.02 \
           --wandb_project_name "rl_with_lejepa" \
           --wandb_entity "k00627350-johannes-kepler-universit-t-linz" \
           --wandb_mode "online"

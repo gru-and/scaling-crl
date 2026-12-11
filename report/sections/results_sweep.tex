@@ -1,9 +1,19 @@
 \subsection{Loss-weight sweep}
 \label{sec:sweep}
 
-Before tuning, I checked my SIGReg implementation against the LeJEPA reference code and compared the logged losses with a hand calculation on a small batch. \Cref{tab:lambda} lists all SIGReg settings I trained. Variant C is the main loss from \cref{sec:method}, variant A averages the two regularisers instead of summing them, and variant B adds a projector to each encoder. The rows marked ``LeJEPA form'' use the published two-view scaling. Because these forms weight the pair loss differently, the same $\lambda$ does not mean the same regularisation strength in every row.
+Before tuning anything, I made sure the loss itself was right.
+I compared my SIGReg code with the LeJEPA reference implementation and recomputed the logged losses by hand for a small batch.
+\Cref{tab:lambda} lists every SIGReg setting I trained. C is the main loss from \cref{sec:method}.
+A averages the two regularisers instead of adding them, and B puts a projector on top of each encoder.
+Rows labelled ``LeJEPA form'' use the published two-view scaling.
+The variants weight the pair loss differently, so a given $\lambda$ is not equally strong in every row.
 
-I trained the two-view loss at depth 16 with $\lambda\in\{0.01, 0.05, 0.2, 0.5\}$. The best value was $\lambda=0.05$ with 16.6 steps at the goal (main setting: 5.8), and with $\lambda=0.5$ the agent never reached the goal. At depth 32, $\lambda=0.05$ gave 16.0 steps compared to 647.8 for InfoNCE. The success rate at depth 32 went up from 38\% to 74\%, but the time at goal stayed low. The projector variant reached the goal in 68\% of the episodes at depth 16 and averaged only 14.9 steps there. Halving the number of parallel environments or regularising only the state--action encoder ($\phi$) did not improve on the main setting, but each of these two checks had only one run.
+For the two-view loss I tried $\lambda = 0.01$, 0.05, 0.2 and 0.5 at depth 16. $\lambda=0.05$ worked best and roughly tripled the time at goal, from 5.8 to 16.6 steps.
+At $\lambda=0.5$ the agent did not reach the goal a single time.
+I then also ran $\lambda=0.05$ at depth 32.
+It reached the target in 74\% of the episodes instead of 38\%, but stayed there for only 16.0 steps on average, where InfoNCE managed 647.8.
+The projector variant looked much the same, with 68\% success and 14.9 steps at depth 16.
+Two further checks, halving the number of parallel environments and regularising only the state--action encoder $\phi$, did not beat the main setting either, although I ran each of them only once.
 
 \begin{table}[htbp]
 \centering

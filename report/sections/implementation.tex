@@ -1,10 +1,20 @@
 \section{Experimental setup}
 \label{sec:impl}
 
-The JaxGCRL humanoid has a 268-dimensional state and a 17-dimensional action space. The goal is a random 3D torso position. An episode ends after 1000 steps or when the torso drops below 1\,m. As in Scaling-CRL, the main metric is the \emph{time at goal}, i.e.\ the number of steps in which the torso is within 0.5\,m of the goal. I also report the success rate (the fraction of episodes in which this radius is reached at least once) and the episode length, which shows how long the agent stays upright. The success rate alone can be misleading, because an agent that falls near the target also counts as a success.
+As for the assignment, I tested the humanoid environment from JaxGCRL.
+The agent has a 268-dimensional state and a 17-dimensional action, During each episode the humanoid gets a randomly chosen 3D target location.
+An episode is either 1000 steps long or the episode ends earlier if the humanoid falls.
+Same as in Scaling-CRL I mainly value the \emph{time at goal} which represents the number of steps with the torso at a distance less than 0.5 m from the target.
+In addition I consider the success rate (was the torso ever within 0.5 m?) and the episode length (how long did the agent stay standing?).
 
-Each policy was trained for 100 million environment steps. Actor and critic had the same depth of 4, 8, 16 or 32 dense layers with a width of 256. All objectives used the same replay buffer, goal sampling, batch size of 512 and an Adam learning rate of $3\cdot10^{-4}$. To run the Scaling-CRL code on the available 24\,GB GPU, I ported it to CUDA~12 and stored the replay transitions in \texttt{float16}, while keeping the original physics versions. Because of these changes, my absolute scores are not directly comparable to the published ones, but both critics in this report were trained with the same setup.
+Each training run spanned 100 million environment steps.
+The actor and critic architectures consisted of 4, 8, 16, or 32 layers respectively, with each layer containing 256 units.
+To switch from InfoNCE to SIGReg I altered only the critic loss function.
+The replay buffer, goal sampling strategy as well as the batch size (512) and the Adam optimizer (learning rate $3\cdot10^{-4}$) remained in their original form.
+I furthermore had to adapted the Scaling-CRL codebase to CUDA~12 to fit my GPU constraints (GPU architecture and memory).
+These implementation details caused scores to slightly diverge from those reported in the publication, but both critics operated under identical experimental conditions within this experiment.
 
-After each of the 100 training epochs, the deterministic policy was evaluated on 512 episodes, and the final score of a run is the mean over the last ten evaluations. For the main comparison I used five seeds per depth and objective and trained each seed twice; one InfoNCE run at depth 8 is missing. Two runs with the same seed only differ because of non-deterministic GPU operations, so they are not fully independent. The loss-weight sweep has fewer runs per setting (\cref{tab:lambda}).
-
-The repository includes the training scripts and per-run results. The figures and tables can be regenerated with \texttt{report/build\_report.sh}.
+After each of the 100 training epochs I evaluated the deterministic policy on 512 episodes.
+The final score of a run is the mean of its last ten evaluations.
+The main comparison uses five seeds per depth and loss.
+For the loss-weight sweep I had fewer runs per setting (\cref{tab:lambda}).

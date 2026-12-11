@@ -1,8 +1,20 @@
 \section{Discussion}
 \label{sec:discussion}
 
-A likely reason for the gap is that the SIGReg loss has no negatives. For a fixed goal encoder, the squared error on positive pairs is minimised when $\phi(s,a)$ predicts the mean embedding of the future goals. If an action can lead to different outcomes, this mean is not necessarily close to any of them. SIGReg only constrains how the embeddings are distributed in the batch. It does not say which goals should be further away from a given state--action pair, and this is what InfoNCE learns from the negatives. The rollout and representation results are consistent with this, but I did not test it directly.
+I think the main reason for the gap is the missing negatives.
+Take the goal encoder as fixed.
+Then the squared error on positive pairs is smallest when $\phi(s,a)$ sits at the mean embedding of all goals that follow $(s,a)$.
+When an action can lead to quite different futures, that mean may be far from every one of them.
+SIGReg does not help here, because it only shapes how the embeddings are spread over the batch.
+Nothing in the loss tells the critic which goals should be far away from a given state--action pair, and that is exactly what InfoNCE gets from its negatives.
+The rollout and representation results fit this explanation, but I have not tested it directly.
 
-Removing the negatives also did not reduce the training time. At depth 32, a SIGReg run took about 3.8 hours and an InfoNCE run about 3.5 hours. With a batch size of 512, computing the contrastive scores is cheap compared to the forward and backward passes of the encoders, while SIGReg adds the cost of the random projections.
+Dropping the negatives did not make training faster either.
+At depth 32, a SIGReg run took about 3.8 hours and an InfoNCE run about 3.5.
+With 512 pairs per batch, the contrastive scores are cheap next to the forward and backward passes through the encoders, and SIGReg adds the random projections on top.
 
-The results only cover the humanoid task with a budget of 100 million steps. The learning rate and architecture were taken from Scaling-CRL and not tuned for SIGReg. The intervals in \cref{tab:main} are computed over repeated runs and not over ten independent seeds, and the representation analysis uses trajectories from only two policies. Given how large the gap between SIGReg and InfoNCE is, I do not expect these limitations to change the main result.
+The study has some clear limits.
+I only used the humanoid task, with a budget of 100 million steps.
+The learning rate and the architecture come from Scaling-CRL and were not tuned for SIGReg.
+The intervals in \cref{tab:main} come from repeated runs rather than ten independent seeds, and the representation analysis relies on trajectories from only two policies.
+Still, the gap between the two losses is so large that I do not expect any of this to change the main result.

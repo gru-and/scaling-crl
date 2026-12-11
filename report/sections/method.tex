@@ -2,13 +2,13 @@
 \label{sec:method}
 
 \paragraph{InfoNCE baseline.}
-Both encoders output 64-dimensional embeddings: $\phi(s,a)$ for the current state and action, and $\psi(g)$ for the goal, which is a target torso position. The critic score is the negative Euclidean distance between the two,
+The critic has two encoders with 64-dimensional outputs. One embeds the current state and action as $\phi(s,a)$, the other embeds the goal as $\psi(g)$; on the humanoid, a goal is simply a target position for the torso. The score is the negative Euclidean distance between them:
 \[
   f(s,a,g)=-\lVert\phi(s,a)-\psi(g)\rVert_2 .
 \]
-The actor is trained to optimize performance scores, benefiting from an entropy bonus that encourages exploration.
+The actor maximises this score with an entropy bonus, as in SAC, and the temperature of the bonus is tuned automatically.
 
-For each state--action pair, the positive goal is the torso position at a later step of the same trajectory, where the offset is drawn from a geometric distribution with $\gamma=0.99$. InfoNCE \cite{oord2018cpc} uses the goals of the other pairs in the batch as negatives. As in Scaling-CRL, I also used the logsumexp penalty to keep the scores from drifting. For a given batch of $B$ pairs $(s_i, a_i, g_i)$ with $f_{ij} = f(s_i, a_i, g_j)$, the critic loss is defined as:
+The positive target for a state–action pair is the torso’s position a few steps ahead along the same trajectory. The delay is stochastic, drawn by sampling from a geometric distribution having $\gamma = 0.99$, making near-future goals the most probable. Other pairs within the batch function as negatives \cite{oord2018cpc}. I retained the logsumexp penalty from Scaling-CRL to prevent score drift. For a batch of $B$ pairs $(s_i, a_i, g_i)$ where $f_{ij} = f(s_i, a_i, g_j)$, the critic loss is
 \[
   L_{\rm InfoNCE}=-\frac{1}{B}\sum_{i=1}^{B}\bigl(f_{ii}-\ell_i\bigr)+\frac{c}{B}\sum_{i=1}^{B}\ell_i^{2},
   \qquad \ell_i=\log\sum_{j=1}^{B}e^{f_{ij}},\quad c=0.1 .
@@ -18,23 +18,37 @@ At the optimum, $f$ estimates the log-ratio \cite{eysenbach2022contrastive}
   f^{*}(s,a,g)=\log\frac{p^{\pi}_{\gamma}(g\mid s,a)}{p(g)}+C(s,a),
 \]
 where $p^{\pi}_{\gamma}(g\mid s,a)$ is the discounted distribution of future goals under the policy, $p(g)$ is the marginal goal distribution in the replay buffer, and $C(s,a)$ does not depend on $g$.
+In words, a goal scores high when the policy reaches it from $(s,a)$ more often than it shows up in the buffer in general.
 
 \paragraph{SIGReg objective.}
-The actor and the goal sampling stay the same. Following LeJEPA, $\phi(s,a)$ and $\psi(g)$ are treated as two views of the same example, and the pair loss is the mean squared difference over positive pairs,
+For SIGReg I only changed the critic loss; the actor and the goal sampling are the same as above.
+LeJEPA works with two views of the same example, and here $\phi(s,a)$ and $\psi(g)$ of a positive pair play that role.
+The pair loss is their mean squared difference:
 \[
   L_{\rm pair}=\frac{1}{Bd}\sum_{i=1}^{B}\bigl\lVert\phi(s_i,a_i)-\psi(g_i)\bigr\rVert_2^2,\qquad d=64 .
 \]
-On its own, this loss has a trivial solution in which both encoders output the same constant (representation collapse). SIGReg prevents this by pushing the embeddings in each batch towards an isotropic standard Gaussian. It projects the embeddings onto $K=256$ random unit directions $a_k$ and compares each projection with $\mathcal{N}(0,1)$ using the Epps--Pulley test statistic \cite{balestriero2025lejepa}. For a batch of embeddings $Z=\{z_n\}_{n=1}^{B}$,
+This loss alone is minimised by encoders that map everything to the same constant, i.e.\ by representation collapse.
+SIGReg is the term that rules this out.
+It pushes the embeddings of a batch towards an isotropic standard Gaussian, but it does not compare them in all 64 dimensions at once.
+Instead, it projects them onto $K=256$ random unit directions $a_k$ and tests each one-dimensional projection against $\mathcal{N}(0,1)$ with the Epps--Pulley statistic \cite{balestriero2025lejepa}.
+For a batch of embeddings $Z=\{z_n\}_{n=1}^{B}$,
 \[
   \mathrm{SIGReg}(Z)=\frac{1}{K}\sum_{k=1}^{K}B\int_{-3}^{3}\bigl\lvert\hat\varphi_k(t)-e^{-t^2/2}\bigr\rvert^{2}e^{-t^2/2}\,dt,
   \qquad \hat\varphi_k(t)=\frac{1}{B}\sum_{n=1}^{B}e^{\mathrm{i}\,t\,a_k^{\top}z_n},
 \]
-where $\hat\varphi_k$ is the empirical characteristic function of the $k$-th projection and $e^{-t^2/2}$ is that of $\mathcal{N}(0,1)$. The integral is evaluated with the trapezoidal rule on 17 points.
-Writing $R=\mathrm{SIGReg}(\Phi)+\mathrm{SIGReg}(\Psi)$ for the penalties on the batch's state--action and goal embeddings, my main critic loss was
+where $\hat\varphi_k$ is the empirical characteristic function of the $k$-th projection and $e^{-t^2/2}$ is that of $\mathcal{N}(0,1)$.
+I evaluated the integral with the trapezoidal rule on 17 points.
+Both encoders are regularised.
+With $R=\mathrm{SIGReg}(\Phi)+\mathrm{SIGReg}(\Psi)$ for the state--action and goal embeddings of a batch, my main critic loss was
 \[
    L_{\rm main}=(1-\lambda)L_{\rm pair}+\lambda R,\qquad \lambda=0.02 .
 \]
-The actor still uses the negative distance $f$ as its score. Since this loss does not use negatives, it does not push the embeddings of goals from other trajectories away from $\phi(s,a)$.
+The actor still uses the negative distance $f$ as its score.
+Since this loss does not use negatives, it does not push the embeddings of goals from other trajectories away from $\phi(s,a)$.
 
 \paragraph{Loss scaling.}
-The published two-view LeJEPA loss is scaled differently: each view is pulled towards the mean of the pair, and the two regularisers are averaged. In the notation above this is $(1-\lambda)L_{\rm pair}/4+\lambda R/2$. To check that the results do not depend on a badly chosen $\lambda$, I also ran a sweep over $\lambda$ with this form (\cref{sec:sweep}).
+In the LeJEPA paper, the LeJEPA two-view loss is adjusted differently.
+Each view is pulled towards the mean of the pair and not towards the other view and, in addition, regularizers are averaged as opposite of the sum.
+I write that for you: $(1-\lambda)L_{\rm pair}/4+\lambda R/2$, so that for the same $\lambda$, the regulariser is assigned twice the weight relative to the pair loss.
+If my main $\lambda$ was a wrong choice, this fact alone could be the reason for poor results.
+That is why I also swept $\lambda$ with the LeJEPA form in my analysis of \cref{sec:sweep}.

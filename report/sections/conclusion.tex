@@ -1,8 +1,22 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-On the humanoid task, preventing representation collapse was not sufficient for the SIGReg critic to learn to walk to a goal. With InfoNCE, increasing the depth from 4 to 32 layers improved the time at goal from 7 to 648 steps, while the SIGReg agents stayed below 17 steps at all depths, even after tuning.
+On the humanoid task, preventing representation collapse was not sufficient for the SIGReg critic to learn to walk to a goal.
+With InfoNCE, increasing the depth from 4 to 32 layers improved the time at goal from 7 to 648 steps, while the SIGReg agents stayed below 17 steps at all depths, even after tuning.
 
-My results point to three reasons for this gap. First, the SIGReg loss only pulls positive pairs together. Without negatives, $\phi(s,a)$ is trained towards the mean embedding of the future goals, and nothing in the loss pushes goals that cannot be reached from $(s,a)$ further away. InfoNCE learns this comparison from the negatives, and the actor needs it to rank its actions. Second, the regulariser worked as intended, but this did not help the critic. At depth 32 the SIGReg embeddings had a much higher effective rank than the InfoNCE embeddings, yet their distances were negatively correlated with the physical distance to the goal. During training, this correlation dropped below zero while the effective rank was still increasing. SIGReg only controls how the embeddings are spread out, and this alone did not make their distances reflect reachability. Third, the SIGReg agents often reached the target but rarely stayed there (\cref{tab:gait}). A critic that cannot tell which goals remain reachable from a state gives the actor little reason to keep its balance near the goal, which would explain why the agents moved towards the target and then fell.
+Three of my results help to explain this gap.
+The first is the loss itself.
+SIGReg only pulls positive pairs together, so $\phi(s,a)$ moves towards the mean embedding of its future goals, and no term pushes away goals that cannot be reached from $(s,a)$.
+InfoNCE learns exactly this comparison from its negatives, and the actor relies on it to rank actions.
+The second is the representation analysis.
+The regulariser did its job: at depth 32 the SIGReg embeddings had a much higher effective rank than the InfoNCE ones.
+Their distances, however, were negatively correlated with the physical distance to the goal, and during training this correlation fell below zero while the rank was still going up.
+Spreading the embeddings out was not enough to make their distances reflect reachability.
+The third is the way the agents failed.
+They often got to the target but hardly ever stayed there (\cref{tab:gait}).
+If the critic cannot tell which goals are still reachable from a state, the actor has little reason to keep its balance once it is close, and that matches agents that move towards the target and then fall.
 
-This also fits the effect of depth. Deeper SIGReg networks reached the target more often (from 20\% of the episodes at depth 4 to 38\% at depth 32), but the time at goal only went from 2.8 to 5.9 steps. This suggests that the limit lies in the training signal of the loss and not in the capacity of the networks. For this critic I would therefore keep InfoNCE. Future work could test whether the result also holds on other JaxGCRL tasks.
+This also fits the effect of depth.
+Deeper SIGReg networks reached the target more often (from 20\% of the episodes at depth 4 to 38\% at depth 32), but the time at goal only went from 2.8 to 5.9 steps.
+This suggests that the limit lies in the training signal of the loss and not in the capacity of the networks.
+For this critic I would therefore keep InfoNCE. Future work could test whether the result also holds on other JaxGCRL tasks.

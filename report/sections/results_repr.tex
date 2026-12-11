@@ -1,8 +1,16 @@
 \subsection{Representation analysis}
 
-To compare the critics on the same inputs, I collected trajectories from two fixed depth-32 policies, one that walked and one that fell, and evaluated five InfoNCE and ten SIGReg encoders per depth on them. The effective rank \cite{roy2007effective} measures how many directions of the embedding space have a significant variance. At depth 32, the SIGReg state--action embeddings had an effective rank of 50.9 out of 64 (InfoNCE: 11.6) and a lower Gaussian test statistic (18.0 vs.\ 37.5), i.e.\ they did not collapse.
+To compare the critics on the same inputs, I collected trajectories from two fixed depth-32 policies, one that walked and one that fell, and evaluated five InfoNCE and ten SIGReg encoders per depth on them.
+The effective rank \cite{roy2007effective} measures how many directions of the embedding space have a significant variance.
+At depth 32, the SIGReg state--action embeddings had an effective rank of 50.9 out of 64 (InfoNCE: 11.6) and a lower Gaussian test statistic (18.0 vs.\ 37.5), i.e.\ they did not collapse.
 
-To check whether the distances are useful, I placed 160 goals at distances between 0.25 and 10\,m around each anchor state and computed the Spearman correlation between the physical distance and the embedding distance. On the walking trajectories at depth 32, the mean correlation was $+0.16$ for InfoNCE and $-0.21$ for SIGReg, i.e.\ the SIGReg critic tended to assign smaller embedding distances to goals that were further away. On the falling trajectories both correlations were negative. Physical distance is therefore only a rough proxy for whether a goal is reachable.
+A high rank says nothing about whether the distances mean anything, so I tested that separately.
+Around each anchor state I placed 160 goals between 0.25 and 10\,m away and computed the Spearman correlation between their physical distance and their embedding distance.
+If the critic works as intended, closer goals get smaller distances and the correlation is positive.
+On the walking trajectories at depth 32 this held for InfoNCE, if only weakly (mean $+0.16$).
+For SIGReg the sign was reversed ($-0.21$): goals further away tended to get smaller embedding distances.
+On the falling trajectories both correlations were negative.
+This is less surprising than it sounds, since physical distance is only a rough proxy for reachability, and a falling agent cannot reach a nearby goal either.
 
 \begin{figure}[htbp]
   \centering

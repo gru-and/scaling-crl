@@ -1,4 +1,9 @@
 \begin{abstract}
 \noindent
-I wanted to check whether increasing the network depth with SIGReg matches the finding of Scaling-CRL, i.e.\ that depth improves performance. For this, I replaced the InfoNCE loss of the contrastive reinforcement learning (CRL) critic with a LeJEPA-style loss that aligns positive pairs and uses Sketched Isotropic Gaussian Regularization (SIGReg) to prevent representation collapse. On the JaxGCRL humanoid task, increasing the depth from 4 to 32 layers raised the mean time at goal of the InfoNCE baseline from 7 to 648 out of 1000 steps. With SIGReg, the mean stayed below 6 steps at all depths. Tuning the loss weight raised it to 16 steps at depth 32, but the agents still fell over. The embeddings did not collapse, but their distances were not as useful for ranking goals as I had expected.
+I wanted to check whether increasing the network depth with SIGReg matches the finding of Scaling-CRL, i.e.\ that depth improves performance.
+For this, I replaced the InfoNCE loss of the contrastive reinforcement learning (CRL) critic with a LeJEPA-style loss that aligns positive pairs and uses Sketched Isotropic Gaussian Regularization (SIGReg) to prevent representation collapse.
+On the JaxGCRL humanoid task, increasing the depth from 4 to 32 layers raised the mean time at goal of the InfoNCE baseline from 7 to 648 out of 1000 steps.
+With SIGReg, the mean stayed below 6 steps at all depths.
+Tuning the loss weight raised it to 16 steps at depth 32, but the agents still fell over.
+The embeddings did not collapse, but their distances were not as useful for ranking goals as I had expected.
 \end{abstract}

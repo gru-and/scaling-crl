@@ -1,8 +1,16 @@
 \section{Introduction}
 \label{sec:intro}
 
-Scaling-CRL \cite{wang2025scaling} showed that by changing the size of the networks in contrastive reinforcement learning (CRL), it is possible to drastically improve their performance. The authors showed that, in their experiments, increasing the depth outperformed increasing the layer width. The critic in Scaling-CRL is trained contrastively: for a state--action pair, it has to distinguish a goal that was reached later in the same trajectory from goals of other trajectories in the batch.
+Scaling-CRL \cite{wang2025scaling} showed that by changing the size of the networks in contrastive reinforcement learning (CRL), it is possible to drastically improve their performance.
+The authors showed that, in their experiments, increasing the depth outperformed increasing the layer width.
+The critic in Scaling-CRL is trained contrastively: for a state--action pair, it has to distinguish a goal that was reached later in the same trajectory from goals of other trajectories in the batch.
 
-LeJEPA \cite{balestriero2025lejepa} trains two encoders without negatives. It pulls the embeddings of positive pairs together and uses the SIGReg regulariser to prevent representation collapse. For the critic, this would remove the comparison between all state--action and goal embeddings in a batch. Besides avoiding collapse, the critic also has to learn distances that tell the actor which action is more likely to reach the goal. It is not clear whether this works without negatives.
+LeJEPA \cite{balestriero2025lejepa} trains two encoders without negatives.
+It pulls the embeddings of positive pairs together and uses the SIGReg regulariser to prevent representation collapse.
+For the critic, this would remove the comparison between all state--action and goal embeddings in a batch.
+Besides avoiding collapse, the critic also has to learn distances that tell the actor which action is more likely to reach the goal.
+It is not clear whether this works without negatives.
 
-In this work, I tested whether replacing the InfoNCE loss with a SIGReg-based loss preserves the benefit of depth on the JaxGCRL humanoid task \cite{bortkiewicz2025jaxgcrl}. I trained both losses at depths 4, 8, 16 and 32 and additionally tuned the SIGReg loss weight.  To assess whether discrepancies in performance stem from a collapse, I examined the learned embeddings.
+In this work, I tested whether replacing the InfoNCE loss with a SIGReg-based loss preserves the benefit of depth on the JaxGCRL humanoid task \cite{bortkiewicz2025jaxgcrl}.
+I trained both losses at depths 4, 8, 16 and 32 and additionally tuned the SIGReg loss weight.
+To assess whether discrepancies in performance stem from a collapse, I examined the learned embeddings.
